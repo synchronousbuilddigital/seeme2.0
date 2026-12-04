@@ -194,22 +194,20 @@ const TryTheLook = ({ activeAudience = 'all' }) => {
     }
   }, [activeAudience])
 
-  // Preload all look images into browser cache to ensure instant smooth display
-  useEffect(() => {
-    if (!looks || looks.length === 0) return
-    looks.forEach((item) => {
-      if (item.modelImage) {
-        const img = new Image()
-        img.src = item.modelImage
-      }
-      if (item.originalImage) {
-        const img = new Image()
-        img.src = item.originalImage
-      }
-    })
-  }, [looks])
-
   const totalLooks = looks.length
+  const hasLooks = totalLooks > 0
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    if (!hasLooks) return
+    if (!('IntersectionObserver' in window)) {
+      setInView(true)
+      return
+    }
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting))
+    observer.observe(sectionRef.current)
+    return () => observer.disconnect()
+  }, [hasLooks])
+
   const activeLook = looks[activeIndex] || looks[0] || LOOKS_DATA[0]
 
   // Reset image view & select default size on active look change
@@ -279,7 +277,7 @@ const TryTheLook = ({ activeAudience = 'all' }) => {
 
   // Autoplay progression timer — pure single timeout per look, no 20/sec re-renders!
   useEffect(() => {
-    if (!isAutoplay) {
+    if (!isAutoplay || !inView) {
       if (autoplayTimerRef.current) clearTimeout(autoplayTimerRef.current)
       return
     }
@@ -291,7 +289,7 @@ const TryTheLook = ({ activeAudience = 'all' }) => {
     return () => {
       if (autoplayTimerRef.current) clearTimeout(autoplayTimerRef.current)
     }
-  }, [isAutoplay, activeIndex, handleNext])
+  }, [isAutoplay, inView, activeIndex, handleNext])
 
   // Cleanup timeouts on unmount
   useEffect(() => {
@@ -445,13 +443,13 @@ const TryTheLook = ({ activeAudience = 'all' }) => {
                       title={!isActive ? `Switch to ${look.name}` : undefined}
                     >
                       <div className="model-img-wrapper">
-                        <motion.img src={look.modelImage}
+                        <motion.img src={inView && slotClass !== 'lineup-slot-hidden' ? look.modelImage : undefined}
                           alt={isActive ? look.name : ''}
                           className="lineup-model-img" animate={{ scale: isActive ? 1 : 0.965, opacity: isActive ? 1 : 0.88 }} transition={{ type: 'spring', stiffness: 85, damping: 20, mass: 0.85 }}
-                          loading={offset <= 2 ? 'eager' : 'lazy'}
+                          loading="lazy"
                           decoding="async"
                           onError={(e) => {
-                            if (look.originalImage && e.target.src !== look.originalImage) {
+                            if (look.originalImage && e.target.getAttribute('src') !== look.originalImage) {
                               e.target.src = look.originalImage
                             }
                           }}
@@ -515,7 +513,7 @@ const TryTheLook = ({ activeAudience = 'all' }) => {
                   <div className="single-look-image-container">
                     <motion.img
                       key={`${activeLook?.id || activeIndex}-${selectedImageIndex}`}
-                      src={currentDisplayImage}
+                      src={inView ? currentDisplayImage : undefined}
                       alt={activeLook?.fullName || activeLook?.name}
                       className="single-look-hero-img"
                       initial={{ opacity: 0, scale: 0.97 }}
@@ -540,7 +538,7 @@ const TryTheLook = ({ activeAudience = 'all' }) => {
                           onClick={() => setSelectedImageIndex(thumbIdx)}
                           aria-label={`View angle ${thumbIdx + 1}`}
                         >
-                          <img src={imgUrl} alt="" className="gallery-thumb-img" />
+                          <img src={inView ? imgUrl : undefined} alt="" className="gallery-thumb-img" loading="lazy" />
                         </button>
                       ))}
                     </div>
@@ -648,12 +646,12 @@ const TryTheLook = ({ activeAudience = 'all' }) => {
                     {/* Left: Thumbnail with circle badge 1 */}
                     <div className="try-mobile-thumb-box">
                       <img
-                        src={item.image || currentDisplayImage}
+                        src={inView ? item.image || currentDisplayImage : undefined}
                         alt={item.name}
                         className="try-mobile-thumb-img"
                         loading="lazy"
                         onError={(e) => {
-                          if (activeLook?.originalImage && e.target.src !== activeLook.originalImage) {
+                          if (activeLook?.originalImage && e.target.getAttribute('src') !== activeLook.originalImage) {
                             e.target.src = activeLook.originalImage
                           }
                         }}

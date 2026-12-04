@@ -104,18 +104,6 @@ const FestiveBanner = () => {
     }
   }, [])
 
-  // Preload banner images for instantaneous rendering without visual flicker
-  useEffect(() => {
-    if (banners.length > 0) {
-      banners.forEach(b => {
-        if (b?.image) {
-          const img = new Image()
-          img.src = getImageUrl(b.image, { isBanner: true, width: 2560, quality: 'auto:best' })
-        }
-      })
-    }
-  }, [banners])
-
   const nextSlide = useCallback(() => {
     if (banners.length <= 1) return
     setCurrentIndex(prev => (prev + 1) % banners.length)
@@ -233,7 +221,8 @@ const FestiveBanner = () => {
               fetchPriority="high"
               decoding="async"
               onError={(e) => {
-                if (currentBanner.image && e.currentTarget.src !== currentBanner.image) {
+                if (typeof currentBanner.image === 'string' && e.currentTarget.getAttribute('src') !== currentBanner.image) {
+                  e.currentTarget.removeAttribute('srcset')
                   e.currentTarget.src = currentBanner.image
                 }
               }}
